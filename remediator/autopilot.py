@@ -103,9 +103,12 @@ class Kube:
         if not older:
             return "no earlier revision to roll back to"
         prev = max(older, key=lambda rs: int(rs.metadata.annotations["deployment.kubernetes.io/revision"]))
-        template = self.apps.api_client.sanitize_for_serialization(prev.spec.template)
-        template["metadata"]["labels"].pop("pod-template-hash", None)
-        self.apps.patch_namespaced_deployment(deployment, NAMESPACE, {"spec": {"template": template}})
+        template = prev.spec.template
+        template.metadata.labels.pop("pod-template-hash", None)
+        # Replace the whole template. A patch would merge lists such as env by name, so a bad
+        # setting added by the faulty release would survive the "rollback".
+        dep.spec.template = template
+        self.apps.replace_namespaced_deployment(deployment, NAMESPACE, dep)
         rev = prev.metadata.annotations["deployment.kubernetes.io/revision"]
         return f"rolled {deployment} back from revision {current} to the template of revision {rev}"
 

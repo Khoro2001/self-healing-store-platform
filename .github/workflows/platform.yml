@@ -25,7 +25,7 @@ jobs:
         with: { python-version: "3.12" }
       - name: Unit tests (store service and autopilot)
         run: |
-          pip install -r app/requirements.txt -r remediator/requirements.txt pytest
+          pip install -r app/requirements.txt -r remediator/requirements.txt pytest fakeredis
           python -m pytest -q tests
       - uses: hashicorp/setup-terraform@v3
       - name: Terraform format and validate
@@ -111,7 +111,7 @@ jobs:
                   -e "s#image: remediator:dev#image: remediator:${GITHUB_SHA::12}#" \
                   -e "s#value: \"dev\"#value: \"${GITHUB_SHA::12}\"#" \
             | kubectl apply -f -
-          for d in shop-api waf remediator; do kubectl rollout status deployment/$d -n shop --timeout=300s; done
+          for d in redis shop-api waf remediator; do kubectl rollout status deployment/$d -n shop --timeout=300s; done
       - name: Run the release gate
         env: { STORE_URL: "http://localhost:8080", PROM_URL: "http://localhost:9090" }
         run: |

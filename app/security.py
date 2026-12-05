@@ -37,15 +37,31 @@ def classify(path: str, query: str, body: str, user_agent: str, headers: str = "
 
 
 class LoginRateLimiter:
-    """Sliding window: at most `limit` login attempts per client per `window` seconds."""
+    """At most `limit` login attempts per key per `window` seconds.
 
-    def __init__(self, limit: int = 5, window: float = 60.0):
-        self.limit, self.window = limit, window
+    With several replicas behind a load balancer, a counter kept in each pod's memory lets an
+    attacker spread guesses across pods. So the counter lives in Redis, shared by every
+    replica. If Redis is unreachable the limiter falls back to a local counter rather than
+    letting everything through.
+    """
+
+    def __init__(self, limit: int = 5, window: float = 60.0, redis_client=None):
+        self.limit, self.window, self.redis = limit, window, redis_client
         self.hits: dict[str, deque] = defaultdict(deque)
+        self.backend_errors = 0
 
-    def allow(self, client: str, now: float | None = None) -> bool:
+    def allow(self, key: str, now: float | None = None) -> bool:
+        if self.redis is not None:
+            try:
+                k = f"login:{key}"
+                n = self.redis.incr(k)
+                if n == 1:
+                    self.redis.expire(k, int(self.window))
+                return n <= self.limit
+            except Exception:  # noqa: BLE001 - fall back to the local counter
+                self.backend_errors += 1
         now = time.monotonic() if now is None else now
-        q = self.hits[client]
+        q = self.hits[key]
         while q and now - q[0] > self.window:
             q.popleft()
         if len(q) >= self.limit:

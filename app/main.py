@@ -45,7 +45,17 @@ DISK_CAP.set(DISK_CAPACITY)
 INFO.labels(VERSION).set(1)
 
 app = FastAPI(title="shop-api", version=VERSION)
-limiter = LoginRateLimiter()
+
+
+def _redis():
+    url = os.environ.get("REDIS_URL")
+    if not url:
+        return None
+    import redis
+    return redis.Redis.from_url(url, socket_timeout=0.5, socket_connect_timeout=0.5)
+
+
+limiter = LoginRateLimiter(redis_client=_redis())
 _leak: list[bytes] = []
 
 # ---------- data: a small product catalogue in SQLite (parameterised queries only) ----------
@@ -185,10 +195,17 @@ def recommendations(product_id: int, n: int = 3):
     return [{"id": r[0], "name": r[1]} for _, r in sorted(scores, reverse=True)[:min(max(n, 1), 5)]]
 
 
+def client_ip(request: Request) -> str:
+    """The address our own WAF saw. The WAF appends it as the LAST X-Forwarded-For entry;
+    earlier entries are written by the client and can be faked, so they are ignored."""
+    xff = request.headers.get("x-forwarded-for", "")
+    return xff.split(",")[-1].strip() if xff else (request.client.host if request.client else "?")
+
+
 @app.post("/login")
 def login(body: LoginIn, request: Request):
-    client = request.headers.get("x-forwarded-for", request.client.host if request.client else "?").split(",")[0].strip()
-    if not limiter.allow(client):
+    # limit both per client address and per targeted account (stops guessing spread over many addresses)
+    if not (limiter.allow(f"ip:{client_ip(request)}") and limiter.allow(f"acct:{body.email.lower()}")):
         ATTACKS.labels("brute_force").inc()
         return JSONResponse({"error": "too many login attempts", "blocked_by": "app"}, status_code=429)
     raise HTTPException(401, "invalid credentials")          # demo store: no real accounts

@@ -63,6 +63,33 @@ def test_normal_searches_are_not_blocked(client):
         assert client.get("/products", params={"q": q}).status_code == 200
 
 
+def test_rate_limit_is_shared_across_replicas():
+    """Two replicas sharing one Redis must enforce one combined limit."""
+    import fakeredis
+    from security import LoginRateLimiter
+    shared = fakeredis.FakeRedis()
+    pod_a, pod_b = LoginRateLimiter(redis_client=shared), LoginRateLimiter(redis_client=shared)
+    results = [(pod_a if i % 2 else pod_b).allow("ip:203.0.113.7") for i in range(8)]
+    assert results == [True] * 5 + [False] * 3
+
+
+def test_rate_limit_falls_back_when_redis_is_down():
+    from security import LoginRateLimiter
+
+    class Down:
+        def incr(self, *_):
+            raise ConnectionError("redis unavailable")
+    lim = LoginRateLimiter(redis_client=Down())
+    assert [lim.allow("k") for _ in range(6)] == [True] * 5 + [False]
+    assert lim.backend_errors == 6
+
+
+def test_spoofed_forwarded_for_is_ignored(client):
+    codes = [client.post("/login", json={"email": "victim@example.com", "password": "x"},
+                         headers={"x-forwarded-for": f"10.0.0.{i}, 198.51.100.9"}).status_code for i in range(7)]
+    assert codes[5:] == [429, 429]          # rotating the fake first address does not reset the limit
+
+
 def test_login_is_rate_limited(client):
     codes = [client.post("/login", json={"email": "a@b.co", "password": "x"}).status_code for _ in range(7)]
     assert codes[:5] == [401] * 5 and codes[5:] == [429, 429]

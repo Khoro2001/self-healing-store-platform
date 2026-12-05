@@ -4,5 +4,6 @@ resources:
   - namespace.yaml
   - shop-api.yaml
   - waf.yaml
+  - redis.yaml
   - remediator.yaml
   - alerts.yaml

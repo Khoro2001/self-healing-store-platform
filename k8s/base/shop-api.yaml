@@ -36,6 +36,7 @@ spec:
             - { name: DATA_DIR, value: /data }
             - { name: DATA_CAPACITY_BYTES, value: "67108864" }
             - { name: MEMORY_LIMIT_BYTES, value: "268435456" }
+            - { name: REDIS_URL, value: "redis://redis.shop.svc.cluster.local:6379/0" }
             - { name: CHAOS_ENABLED, value: "true" }        # test environment only; the release gate uses it
             - name: CHAOS_TOKEN
               valueFrom: { secretKeyRef: { name: shop-secrets, key: chaos-token } }

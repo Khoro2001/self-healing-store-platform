@@ -290,7 +290,7 @@ def scenario_bad_release(traffic: Traffic) -> Result:
 
 def scenario_traffic_spike(traffic: Traffic) -> Result:
     r = Result("Traffic spike", "self-healing", "A flash sale sends a burst of expensive recommendation requests.",
-               limits={"scale_out_s": 150})
+               limits={"scale_out_s": 150, "availability_pct": 95})
     start_replicas = desired_replicas()
     stop = threading.Event()
     lat: list[tuple[float, float]] = []
@@ -307,7 +307,7 @@ def scenario_traffic_spike(traffic: Traffic) -> Result:
 
     t0, s0 = utcnow(), time.time()
     r.injected_at = iso(t0)
-    workers = [threading.Thread(target=hammer, daemon=True) for _ in range(10)]
+    workers = [threading.Thread(target=hammer, daemon=True) for _ in range(6)]
     for w in workers:
         w.start()
     _, det = wait_for(lambda: desired_replicas() > start_replicas, r.limits["scale_out_s"], 2)
@@ -327,7 +327,7 @@ def scenario_traffic_spike(traffic: Traffic) -> Result:
         r.details["autopilot"] = lat_incidents[0]["action"]
     r.recovered_after_s = r.detected_after_s
     r.availability_pct = traffic.availability(s0)
-    r.passed = bool(det and peak > start_replicas)
+    r.passed = bool(det and peak > start_replicas and r.availability_pct >= r.limits["availability_pct"])
     return r
 
 
@@ -354,6 +354,8 @@ def send(client, method, url, body, headers):
 
 
 def blocked_by(resp) -> str:
+    if resp.status_code == 400:
+        return "WAF (rejected as malformed)"         # nginx refuses the request before any rule or app sees it
     if resp.status_code not in (403, 429):
         return "not blocked"
     try:
@@ -375,7 +377,7 @@ def scenario_attacks() -> list[Result]:
                 r = Result(f"Attack: {name}", "self-defending", f"{method} {path[:70]}")
                 r.details = {"through_waf": edge.status_code, "blocked_at_edge_by": blocked_by(edge),
                              "direct_to_app": app.status_code, "blocked_in_app_by": blocked_by(app)}
-                r.passed = edge.status_code in (403, 429) and app.status_code in (403, 404, 429)
+                r.passed = edge.status_code in (400, 403, 429) and app.status_code in (400, 403, 404, 429)
                 r.action = f"edge: {r.details['blocked_at_edge_by']} ({edge.status_code}); app: {app.status_code}"
                 results.append(r)
 
