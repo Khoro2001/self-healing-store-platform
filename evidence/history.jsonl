@@ -1,0 +1,1 @@
+{"run_at": "2026-12-05T22:48:52+00:00", "passed": false, "duration_s": 577, "overall_availability_pct": 80.35, "failed": ["Attack: Path traversal", "Attack: Password guessing", "Bad release"]}

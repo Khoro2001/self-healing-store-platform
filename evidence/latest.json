@@ -1,0 +1,444 @@
+{
+  "run_at": "2026-12-05T22:48:52+00:00",
+  "duration_s": 577,
+  "passed": false,
+  "scenarios": [
+    {
+      "name": "Policy: latest tag",
+      "category": "policy",
+      "description": "Deploying a workload with latest tag",
+      "passed": true,
+      "injected_at": "",
+      "detected_after_s": null,
+      "detected_by": "",
+      "action": "refused at admission",
+      "recovered_after_s": null,
+      "availability_pct": null,
+      "details": {
+        "message": "The pods \"bad-latest-tag\" is invalid: : ValidatingAdmissionPolicy 'shop-fixed-image-tag' with binding 'shop-fixed-image-tag' denied request: Images must use a fixed tag, not ':latest' or no tag."
+      },
+      "limits": {}
+    },
+    {
+      "name": "Policy: no limits",
+      "category": "policy",
+      "description": "Deploying a workload with no limits",
+      "passed": true,
+      "injected_at": "",
+      "detected_after_s": null,
+      "detected_by": "",
+      "action": "refused at admission",
+      "recovered_after_s": null,
+      "availability_pct": null,
+      "details": {
+        "message": "The pods \"bad-no-limits\" is invalid: : ValidatingAdmissionPolicy 'shop-require-limits' with binding 'shop-require-limits' denied request: Every container must declare CPU and memory limits."
+      },
+      "limits": {}
+    },
+    {
+      "name": "Policy: no probes",
+      "category": "policy",
+      "description": "Deploying a workload with no probes",
+      "passed": true,
+      "injected_at": "",
+      "detected_after_s": null,
+      "detected_by": "",
+      "action": "refused at admission",
+      "recovered_after_s": null,
+      "availability_pct": null,
+      "details": {
+        "message": "The pods \"bad-no-probes\" is invalid: : ValidatingAdmissionPolicy 'shop-require-probes' with binding 'shop-require-probes' denied request: Every container needs liveness and readiness probes."
+      },
+      "limits": {}
+    },
+    {
+      "name": "Policy: privileged",
+      "category": "policy",
+      "description": "Deploying a workload with privileged",
+      "passed": true,
+      "injected_at": "",
+      "detected_after_s": null,
+      "detected_by": "",
+      "action": "refused at admission",
+      "recovered_after_s": null,
+      "availability_pct": null,
+      "details": {
+        "message": "Error from server (Forbidden): error when creating \"/home/runner/work/self-healing-store-platform/self-healing-store-platform/k8s/scenarios/bad-privileged.yaml\": pods \"bad-privileged\" is forbidden: violates PodSecurity \"restricted:latest\": privileged (container \"app\" must not set securityContext.privileged=true), allowPrivilegeEscalation != false (container \"app\" must set securityContext.allowPriv"
+      },
+      "limits": {}
+    },
+    {
+      "name": "Attack: SQL injection",
+      "category": "self-defending",
+      "description": "GET /products?q=' OR 1=1 --",
+      "passed": true,
+      "injected_at": "",
+      "detected_after_s": null,
+      "detected_by": "",
+      "action": "edge: WAF (403); app: 403",
+      "recovered_after_s": null,
+      "availability_pct": null,
+      "details": {
+        "through_waf": 403,
+        "blocked_at_edge_by": "WAF",
+        "direct_to_app": 403,
+        "blocked_in_app_by": "app"
+      },
+      "limits": {}
+    },
+    {
+      "name": "Attack: SQL injection (UNION)",
+      "category": "self-defending",
+      "description": "GET /products?q=x' UNION SELECT name, sql FROM sqlite_master --",
+      "passed": true,
+      "injected_at": "",
+      "detected_after_s": null,
+      "detected_by": "",
+      "action": "edge: WAF (403); app: 403",
+      "recovered_after_s": null,
+      "availability_pct": null,
+      "details": {
+        "through_waf": 403,
+        "blocked_at_edge_by": "WAF",
+        "direct_to_app": 403,
+        "blocked_in_app_by": "app"
+      },
+      "limits": {}
+    },
+    {
+      "name": "Attack: Cross-site scripting",
+      "category": "self-defending",
+      "description": "GET /products?q=<script>alert(document.cookie)</script>",
+      "passed": true,
+      "injected_at": "",
+      "detected_after_s": null,
+      "detected_by": "",
+      "action": "edge: WAF (403); app: 403",
+      "recovered_after_s": null,
+      "availability_pct": null,
+      "details": {
+        "through_waf": 403,
+        "blocked_at_edge_by": "WAF",
+        "direct_to_app": 403,
+        "blocked_in_app_by": "app"
+      },
+      "limits": {}
+    },
+    {
+      "name": "Attack: Path traversal",
+      "category": "self-defending",
+      "description": "GET /products/%2e%2e/%2e%2e/%2e%2e/etc/passwd",
+      "passed": false,
+      "injected_at": "",
+      "detected_after_s": null,
+      "detected_by": "",
+      "action": "edge: not blocked (400); app: 403",
+      "recovered_after_s": null,
+      "availability_pct": null,
+      "details": {
+        "through_waf": 400,
+        "blocked_at_edge_by": "not blocked",
+        "direct_to_app": 403,
+        "blocked_in_app_by": "app"
+      },
+      "limits": {}
+    },
+    {
+      "name": "Attack: Command injection",
+      "category": "self-defending",
+      "description": "POST /orders",
+      "passed": true,
+      "injected_at": "",
+      "detected_after_s": null,
+      "detected_by": "",
+      "action": "edge: WAF (403); app: 403",
+      "recovered_after_s": null,
+      "availability_pct": null,
+      "details": {
+        "through_waf": 403,
+        "blocked_at_edge_by": "WAF",
+        "direct_to_app": 403,
+        "blocked_in_app_by": "app"
+      },
+      "limits": {}
+    },
+    {
+      "name": "Attack: Vulnerability scanner",
+      "category": "self-defending",
+      "description": "GET /products",
+      "passed": true,
+      "injected_at": "",
+      "detected_after_s": null,
+      "detected_by": "",
+      "action": "edge: WAF (403); app: 403",
+      "recovered_after_s": null,
+      "availability_pct": null,
+      "details": {
+        "through_waf": 403,
+        "blocked_at_edge_by": "WAF",
+        "direct_to_app": 403,
+        "blocked_in_app_by": "app"
+      },
+      "limits": {}
+    },
+    {
+      "name": "Attack: Log4Shell probe",
+      "category": "self-defending",
+      "description": "GET /products",
+      "passed": true,
+      "injected_at": "",
+      "detected_after_s": null,
+      "detected_by": "",
+      "action": "edge: WAF (403); app: 403",
+      "recovered_after_s": null,
+      "availability_pct": null,
+      "details": {
+        "through_waf": 403,
+        "blocked_at_edge_by": "WAF",
+        "direct_to_app": 403,
+        "blocked_in_app_by": "app"
+      },
+      "limits": {}
+    },
+    {
+      "name": "Attack: Password guessing",
+      "category": "self-defending",
+      "description": "8 rapid login attempts from one address",
+      "passed": false,
+      "injected_at": "",
+      "detected_after_s": null,
+      "detected_by": "",
+      "action": "blocked after - attempts (HTTP 429)",
+      "recovered_after_s": null,
+      "availability_pct": null,
+      "details": {
+        "status_codes": [
+          401,
+          401,
+          401,
+          401,
+          401,
+          401,
+          401,
+          401
+        ]
+      },
+      "limits": {}
+    },
+    {
+      "name": "Normal shoppers are not blocked",
+      "category": "self-defending",
+      "description": "Real-looking requests through the WAF",
+      "passed": true,
+      "injected_at": "",
+      "detected_after_s": null,
+      "detected_by": "",
+      "action": "no false positives",
+      "recovered_after_s": null,
+      "availability_pct": null,
+      "details": {
+        "requests": {
+          "GET /products?q=usb-c hub": 200,
+          "GET /products?q=phone's charger": 200,
+          "GET /products/3": 200,
+          "POST /orders": 201,
+          "GET /recommendations/2": 200
+        }
+      },
+      "limits": {}
+    },
+    {
+      "name": "Process crash",
+      "category": "self-healing",
+      "description": "A store pod's process dies suddenly.",
+      "passed": true,
+      "injected_at": "2026-12-05T22:49:17+00:00",
+      "detected_after_s": 0.6,
+      "detected_by": "Kubernetes (process exit)",
+      "action": "Kubernetes restarted the container; other replicas kept serving",
+      "recovered_after_s": 4.5,
+      "availability_pct": 98.44,
+      "details": {},
+      "limits": {
+        "recover_s": 90,
+        "availability_pct": 97
+      }
+    },
+    {
+      "name": "Memory leak",
+      "category": "self-healing",
+      "description": "One pod starts leaking 2 MB of memory per second.",
+      "passed": true,
+      "injected_at": "2026-12-05T22:49:48+00:00",
+      "detected_after_s": 64.2,
+      "detected_by": "Prometheus alert -> autopilot",
+      "action": "deleted pod shop-api-5448844946-9r4sq; the Deployment starts a fresh replica",
+      "recovered_after_s": 75.6,
+      "availability_pct": 100.0,
+      "details": {
+        "killed_for_memory_first": false
+      },
+      "limits": {
+        "detect_s": 120,
+        "recover_s": 180,
+        "availability_pct": 97
+      }
+    },
+    {
+      "name": "Disk filling up",
+      "category": "self-healing",
+      "description": "A runaway temp file fills 40 MB of a pod's 64 MB data volume.",
+      "passed": true,
+      "injected_at": "2026-12-05T22:51:29+00:00",
+      "detected_after_s": 18.2,
+      "detected_by": "Prometheus alert -> autopilot",
+      "action": "cleared temporary files on shop-api-5448844946-pmjnb: 41.9 MB freed",
+      "recovered_after_s": 21.4,
+      "availability_pct": 100.0,
+      "details": {},
+      "limits": {
+        "detect_s": 90,
+        "recover_s": 150,
+        "availability_pct": 99
+      }
+    },
+    {
+      "name": "Bad release",
+      "category": "self-healing",
+      "description": "A new version that fails 30% of requests is deployed.",
+      "passed": false,
+      "injected_at": "2026-12-05T22:52:11+00:00",
+      "detected_after_s": 36.6,
+      "detected_by": "Prometheus alert -> autopilot",
+      "action": "rolled shop-api back from revision 2 to the template of revision 1",
+      "recovered_after_s": null,
+      "availability_pct": 70.56,
+      "details": {
+        "customer_requests_failed": 881
+      },
+      "limits": {
+        "detect_s": 120,
+        "recover_s": 240
+      }
+    },
+    {
+      "name": "Traffic spike",
+      "category": "self-healing",
+      "description": "A flash sale sends a burst of expensive recommendation requests.",
+      "passed": true,
+      "injected_at": "2026-12-05T22:56:57+00:00",
+      "detected_after_s": 12.6,
+      "detected_by": "CPU metrics -> HorizontalPodAutoscaler",
+      "action": "scaled from 3 to 8 replicas",
+      "recovered_after_s": 12.6,
+      "availability_pct": 69.51,
+      "details": {
+        "start_replicas": 3,
+        "peak_replicas": 8,
+        "requests": 5279,
+        "p95_first_30s_s": 0.48,
+        "p95_last_30s_s": 0.34
+      },
+      "limits": {
+        "scale_out_s": 150
+      }
+    }
+  ],
+  "incidents": [
+    {
+      "id": "INC-0001",
+      "alert": "ShopMemoryLeak",
+      "severity": "critical",
+      "target": "shop-api-5448844946-9r4sq",
+      "summary": "shop-api-5448844946-9r4sq is using 68.19% of its memory limit and rising",
+      "started_at": "2026-12-05T22:50:50.276Z",
+      "detected_at": "2026-12-05T22:50:53+00:00",
+      "runbook": "restart-leaking-pod",
+      "action": "deleted pod shop-api-5448844946-9r4sq; the Deployment starts a fresh replica",
+      "action_result": "success",
+      "action_at": "2026-12-05T22:50:59+00:00",
+      "resolved_at": "2026-12-05T22:51:10.276Z",
+      "timeline": [
+        {
+          "at": "2026-12-05T22:50:53+00:00",
+          "event": "alert received: shop-api-5448844946-9r4sq is using 68.19% of its memory limit and rising"
+        },
+        {
+          "at": "2026-12-05T22:50:59+00:00",
+          "event": "runbook restart-leaking-pod: deleted pod shop-api-5448844946-9r4sq; the Deployment starts a fresh replica"
+        },
+        {
+          "at": "2026-12-05T22:51:13+00:00",
+          "event": "alert resolved"
+        }
+      ]
+    },
+    {
+      "id": "INC-0002",
+      "alert": "ShopDiskFilling",
+      "severity": "warning",
+      "target": "shop-api-5448844946-pmjnb",
+      "summary": "shop-api-5448844946-pmjnb data volume is 62.5% full",
+      "started_at": "2026-12-05T22:51:45.276Z",
+      "detected_at": "2026-12-05T22:51:48+00:00",
+      "runbook": "clean-temp-files",
+      "action": "cleared temporary files on shop-api-5448844946-pmjnb: 41.9 MB freed",
+      "action_result": "success",
+      "action_at": "2026-12-05T22:51:48+00:00",
+      "resolved_at": "2026-12-05T22:51:50.276Z",
+      "timeline": [
+        {
+          "at": "2026-12-05T22:51:48+00:00",
+          "event": "alert received: shop-api-5448844946-pmjnb data volume is 62.5% full"
+        },
+        {
+          "at": "2026-12-05T22:51:48+00:00",
+          "event": "runbook clean-temp-files: cleared temporary files on shop-api-5448844946-pmjnb: 41.9 MB freed"
+        },
+        {
+          "at": "2026-12-05T22:51:58+00:00",
+          "event": "alert resolved"
+        }
+      ]
+    },
+    {
+      "id": "INC-0003",
+      "alert": "ShopHighErrorRate",
+      "severity": "critical",
+      "target": "shop-api",
+      "summary": "22.54% of requests are failing",
+      "started_at": "2026-12-05T22:52:45.276Z",
+      "detected_at": "2026-12-05T22:52:48+00:00",
+      "runbook": "roll-back-release",
+      "action": "rolled shop-api back from revision 2 to the template of revision 1",
+      "action_result": "success",
+      "action_at": "2026-12-05T22:52:48+00:00",
+      "resolved_at": null,
+      "timeline": [
+        {
+          "at": "2026-12-05T22:52:48+00:00",
+          "event": "alert received: 22.54% of requests are failing"
+        },
+        {
+          "at": "2026-12-05T22:52:48+00:00",
+          "event": "runbook roll-back-release: rolled shop-api back from revision 2 to the template of revision 1"
+        }
+      ]
+    }
+  ],
+  "customer_requests": 6854,
+  "overall_availability_pct": 80.35,
+  "environment": {
+    "kubernetes": "v1.37.0",
+    "charts": {
+      "metrics-server": "metrics-server-3.14.0",
+      "monitoring": "kube-prometheus-stack-94.5.0"
+    },
+    "images": [
+      "owasp/modsecurity-crs:nginx-alpine",
+      "remediator:4c564068d0c4",
+      "shop-api:4c564068d0c4"
+    ],
+    "git_sha": "4c564068d0c4"
+  }
+}
