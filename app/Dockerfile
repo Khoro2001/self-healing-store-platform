@@ -1,5 +1,6 @@
 # shop-api: small, non-root, read-only image
 FROM python:3.12-slim AS base
+LABEL org.opencontainers.image.source="https://github.com/Khoro2001/self-healing-store-platform"
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1
 WORKDIR /app
 # apply the latest Debian security patches on every build

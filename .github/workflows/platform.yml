@@ -151,7 +151,7 @@ jobs:
         with: { name: sbom, path: sbom }
       - uses: sigstore/cosign-installer@v3
       - name: Push, sign and attest
-        env: { REGISTRY: "ghcr.io/khoro2001" }
+        env: { REGISTRY: "ghcr.io/khoro2001/self-healing-store-platform" }
         run: |
           docker load -i images.tar
           echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin

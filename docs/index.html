@@ -155,7 +155,7 @@ const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&":"&amp;", "<":"&l
     new Chart(document.getElementById("availChart"), { type:"bar", data:{ labels, datasets:[
       { data:heal.map(s => s.availability_pct), backgroundColor:heal.map(s => (s.availability_pct ?? 0) >= 99 ? "#2E9E5B" : "#E59A00") }] },
       options:{ responsive:true, maintainAspectRatio:false, animation:false, plugins:{ legend:{ display:false } },
-        scales:{ x:{ grid:{ display:false } }, y:{ min:90, max:100, grid:{ color:"#EEF1F4" }, ticks:{ callback:v => v + "%" } } } } });
+        scales:{ x:{ grid:{ display:false } }, y:{ min:Math.min(90, Math.floor(Math.min(...heal.map(s => s.availability_pct ?? 100)) / 10) * 10), max:100, grid:{ color:"#EEF1F4" }, ticks:{ callback:v => v + "%" } } } } });
 
     document.getElementById("healTable").innerHTML = `<tr><th>Fault</th><th>What happened</th><th>Detected by</th><th class="num">Detected</th>
       <th>Automatic fix</th><th class="num">Recovered</th><th class="num">Availability</th><th>Result</th></tr>` +
