@@ -1,7 +1,7 @@
 {
-  "run_at": "2026-12-05T22:48:52+00:00",
-  "duration_s": 577,
-  "passed": false,
+  "run_at": "2026-12-05T23:04:15+00:00",
+  "duration_s": 399,
+  "passed": true,
   "scenarios": [
     {
       "name": "Policy: latest tag",
@@ -128,16 +128,16 @@
       "name": "Attack: Path traversal",
       "category": "self-defending",
       "description": "GET /products/%2e%2e/%2e%2e/%2e%2e/etc/passwd",
-      "passed": false,
+      "passed": true,
       "injected_at": "",
       "detected_after_s": null,
       "detected_by": "",
-      "action": "edge: not blocked (400); app: 403",
+      "action": "edge: WAF (rejected as malformed) (400); app: 403",
       "recovered_after_s": null,
       "availability_pct": null,
       "details": {
         "through_waf": 400,
-        "blocked_at_edge_by": "not blocked",
+        "blocked_at_edge_by": "WAF (rejected as malformed)",
         "direct_to_app": 403,
         "blocked_in_app_by": "app"
       },
@@ -204,11 +204,11 @@
       "name": "Attack: Password guessing",
       "category": "self-defending",
       "description": "8 rapid login attempts from one address",
-      "passed": false,
+      "passed": true,
       "injected_at": "",
       "detected_after_s": null,
       "detected_by": "",
-      "action": "blocked after - attempts (HTTP 429)",
+      "action": "blocked after 5 attempts (HTTP 429)",
       "recovered_after_s": null,
       "availability_pct": null,
       "details": {
@@ -218,9 +218,9 @@
           401,
           401,
           401,
-          401,
-          401,
-          401
+          429,
+          429,
+          429
         ]
       },
       "limits": {}
@@ -252,12 +252,12 @@
       "category": "self-healing",
       "description": "A store pod's process dies suddenly.",
       "passed": true,
-      "injected_at": "2026-12-05T22:49:17+00:00",
-      "detected_after_s": 0.6,
+      "injected_at": "2026-12-05T23:04:40+00:00",
+      "detected_after_s": 1.2,
       "detected_by": "Kubernetes (process exit)",
       "action": "Kubernetes restarted the container; other replicas kept serving",
-      "recovered_after_s": 4.5,
-      "availability_pct": 98.44,
+      "recovered_after_s": 4.6,
+      "availability_pct": 97.79,
       "details": {},
       "limits": {
         "recover_s": 90,
@@ -269,11 +269,11 @@
       "category": "self-healing",
       "description": "One pod starts leaking 2 MB of memory per second.",
       "passed": true,
-      "injected_at": "2026-12-05T22:49:48+00:00",
-      "detected_after_s": 64.2,
+      "injected_at": "2026-12-05T23:05:12+00:00",
+      "detected_after_s": 65.2,
       "detected_by": "Prometheus alert -> autopilot",
-      "action": "deleted pod shop-api-5448844946-9r4sq; the Deployment starts a fresh replica",
-      "recovered_after_s": 75.6,
+      "action": "deleted pod shop-api-69f65ffb6d-h6m4z; the Deployment starts a fresh replica",
+      "recovered_after_s": 77.7,
       "availability_pct": 100.0,
       "details": {
         "killed_for_memory_first": false
@@ -289,11 +289,11 @@
       "category": "self-healing",
       "description": "A runaway temp file fills 40 MB of a pod's 64 MB data volume.",
       "passed": true,
-      "injected_at": "2026-12-05T22:51:29+00:00",
-      "detected_after_s": 18.2,
+      "injected_at": "2026-12-05T23:06:55+00:00",
+      "detected_after_s": 17.0,
       "detected_by": "Prometheus alert -> autopilot",
-      "action": "cleared temporary files on shop-api-5448844946-pmjnb: 41.9 MB freed",
-      "recovered_after_s": 21.4,
+      "action": "cleared temporary files on shop-api-69f65ffb6d-jk8f6: 41.9 MB freed",
+      "recovered_after_s": 23.3,
       "availability_pct": 100.0,
       "details": {},
       "limits": {
@@ -306,15 +306,15 @@
       "name": "Bad release",
       "category": "self-healing",
       "description": "A new version that fails 30% of requests is deployed.",
-      "passed": false,
-      "injected_at": "2026-12-05T22:52:11+00:00",
-      "detected_after_s": 36.6,
+      "passed": true,
+      "injected_at": "2026-12-05T23:07:39+00:00",
+      "detected_after_s": 38.4,
       "detected_by": "Prometheus alert -> autopilot",
       "action": "rolled shop-api back from revision 2 to the template of revision 1",
-      "recovered_after_s": null,
-      "availability_pct": 70.56,
+      "recovered_after_s": 69.1,
+      "availability_pct": 82.12,
       "details": {
-        "customer_requests_failed": 881
+        "customer_requests_failed": 147
       },
       "limits": {
         "detect_s": 120,
@@ -326,21 +326,22 @@
       "category": "self-healing",
       "description": "A flash sale sends a burst of expensive recommendation requests.",
       "passed": true,
-      "injected_at": "2026-12-05T22:56:57+00:00",
-      "detected_after_s": 12.6,
+      "injected_at": "2026-12-05T23:09:09+00:00",
+      "detected_after_s": 25.1,
       "detected_by": "CPU metrics -> HorizontalPodAutoscaler",
       "action": "scaled from 3 to 8 replicas",
-      "recovered_after_s": 12.6,
-      "availability_pct": 69.51,
+      "recovered_after_s": 25.1,
+      "availability_pct": 100.0,
       "details": {
         "start_replicas": 3,
         "peak_replicas": 8,
-        "requests": 5279,
-        "p95_first_30s_s": 0.48,
-        "p95_last_30s_s": 0.34
+        "requests": 3242,
+        "p95_first_30s_s": 0.5,
+        "p95_last_30s_s": 0.31
       },
       "limits": {
-        "scale_out_s": 150
+        "scale_out_s": 150,
+        "availability_pct": 95
       }
     }
   ],
@@ -349,26 +350,26 @@
       "id": "INC-0001",
       "alert": "ShopMemoryLeak",
       "severity": "critical",
-      "target": "shop-api-5448844946-9r4sq",
-      "summary": "shop-api-5448844946-9r4sq is using 68.19% of its memory limit and rising",
-      "started_at": "2026-12-05T22:50:50.276Z",
-      "detected_at": "2026-12-05T22:50:53+00:00",
+      "target": "shop-api-69f65ffb6d-h6m4z",
+      "summary": "shop-api-69f65ffb6d-h6m4z is using 71.58% of its memory limit and rising",
+      "started_at": "2026-12-05T23:06:15.513Z",
+      "detected_at": "2026-12-05T23:06:18+00:00",
       "runbook": "restart-leaking-pod",
-      "action": "deleted pod shop-api-5448844946-9r4sq; the Deployment starts a fresh replica",
+      "action": "deleted pod shop-api-69f65ffb6d-h6m4z; the Deployment starts a fresh replica",
       "action_result": "success",
-      "action_at": "2026-12-05T22:50:59+00:00",
-      "resolved_at": "2026-12-05T22:51:10.276Z",
+      "action_at": "2026-12-05T23:06:25+00:00",
+      "resolved_at": "2026-12-05T23:06:35.513Z",
       "timeline": [
         {
-          "at": "2026-12-05T22:50:53+00:00",
-          "event": "alert received: shop-api-5448844946-9r4sq is using 68.19% of its memory limit and rising"
+          "at": "2026-12-05T23:06:18+00:00",
+          "event": "alert received: shop-api-69f65ffb6d-h6m4z is using 71.58% of its memory limit and rising"
         },
         {
-          "at": "2026-12-05T22:50:59+00:00",
-          "event": "runbook restart-leaking-pod: deleted pod shop-api-5448844946-9r4sq; the Deployment starts a fresh replica"
+          "at": "2026-12-05T23:06:25+00:00",
+          "event": "runbook restart-leaking-pod: deleted pod shop-api-69f65ffb6d-h6m4z; the Deployment starts a fresh replica"
         },
         {
-          "at": "2026-12-05T22:51:13+00:00",
+          "at": "2026-12-05T23:06:38+00:00",
           "event": "alert resolved"
         }
       ]
@@ -377,26 +378,26 @@
       "id": "INC-0002",
       "alert": "ShopDiskFilling",
       "severity": "warning",
-      "target": "shop-api-5448844946-pmjnb",
-      "summary": "shop-api-5448844946-pmjnb data volume is 62.5% full",
-      "started_at": "2026-12-05T22:51:45.276Z",
-      "detected_at": "2026-12-05T22:51:48+00:00",
+      "target": "shop-api-69f65ffb6d-jk8f6",
+      "summary": "shop-api-69f65ffb6d-jk8f6 data volume is 62.5% full",
+      "started_at": "2026-12-05T23:07:10.513Z",
+      "detected_at": "2026-12-05T23:07:13+00:00",
       "runbook": "clean-temp-files",
-      "action": "cleared temporary files on shop-api-5448844946-pmjnb: 41.9 MB freed",
+      "action": "cleared temporary files on shop-api-69f65ffb6d-jk8f6: 41.9 MB freed",
       "action_result": "success",
-      "action_at": "2026-12-05T22:51:48+00:00",
-      "resolved_at": "2026-12-05T22:51:50.276Z",
+      "action_at": "2026-12-05T23:07:13+00:00",
+      "resolved_at": "2026-12-05T23:07:20.513Z",
       "timeline": [
         {
-          "at": "2026-12-05T22:51:48+00:00",
-          "event": "alert received: shop-api-5448844946-pmjnb data volume is 62.5% full"
+          "at": "2026-12-05T23:07:13+00:00",
+          "event": "alert received: shop-api-69f65ffb6d-jk8f6 data volume is 62.5% full"
         },
         {
-          "at": "2026-12-05T22:51:48+00:00",
-          "event": "runbook clean-temp-files: cleared temporary files on shop-api-5448844946-pmjnb: 41.9 MB freed"
+          "at": "2026-12-05T23:07:13+00:00",
+          "event": "runbook clean-temp-files: cleared temporary files on shop-api-69f65ffb6d-jk8f6: 41.9 MB freed"
         },
         {
-          "at": "2026-12-05T22:51:58+00:00",
+          "at": "2026-12-05T23:07:23+00:00",
           "event": "alert resolved"
         }
       ]
@@ -406,28 +407,32 @@
       "alert": "ShopHighErrorRate",
       "severity": "critical",
       "target": "shop-api",
-      "summary": "22.54% of requests are failing",
-      "started_at": "2026-12-05T22:52:45.276Z",
-      "detected_at": "2026-12-05T22:52:48+00:00",
+      "summary": "23.26% of requests are failing",
+      "started_at": "2026-12-05T23:08:15.513Z",
+      "detected_at": "2026-12-05T23:08:18+00:00",
       "runbook": "roll-back-release",
       "action": "rolled shop-api back from revision 2 to the template of revision 1",
       "action_result": "success",
-      "action_at": "2026-12-05T22:52:48+00:00",
-      "resolved_at": null,
+      "action_at": "2026-12-05T23:08:18+00:00",
+      "resolved_at": "2026-12-05T23:08:50.513Z",
       "timeline": [
         {
-          "at": "2026-12-05T22:52:48+00:00",
-          "event": "alert received: 22.54% of requests are failing"
+          "at": "2026-12-05T23:08:18+00:00",
+          "event": "alert received: 23.26% of requests are failing"
         },
         {
-          "at": "2026-12-05T22:52:48+00:00",
+          "at": "2026-12-05T23:08:18+00:00",
           "event": "runbook roll-back-release: rolled shop-api back from revision 2 to the template of revision 1"
+        },
+        {
+          "at": "2026-12-05T23:08:58+00:00",
+          "event": "alert resolved"
         }
       ]
     }
   ],
-  "customer_requests": 6854,
-  "overall_availability_pct": 80.35,
+  "customer_requests": 4739,
+  "overall_availability_pct": 96.83,
   "environment": {
     "kubernetes": "v1.37.0",
     "charts": {
@@ -436,9 +441,10 @@
     },
     "images": [
       "owasp/modsecurity-crs:nginx-alpine",
-      "remediator:4c564068d0c4",
-      "shop-api:4c564068d0c4"
+      "redis:7.4-alpine",
+      "remediator:ee1009630306",
+      "shop-api:ee1009630306"
     ],
-    "git_sha": "4c564068d0c4"
+    "git_sha": "ee1009630306"
   }
 }
