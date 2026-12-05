@@ -48,8 +48,8 @@ jobs:
       - uses: actions/checkout@v4
       - name: Build images
         run: |
-          docker build -t shop-api:${GITHUB_SHA::12} app
-          docker build -t remediator:${GITHUB_SHA::12} remediator
+          docker build --provenance=false --sbom=false -t shop-api:${GITHUB_SHA::12} app
+          docker build --provenance=false --sbom=false -t remediator:${GITHUB_SHA::12} remediator
       - name: Scan images for known vulnerabilities (fail on fixable critical/high)
         run: |
           for img in shop-api remediator; do
@@ -157,7 +157,7 @@ jobs:
           echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
           for img in shop-api remediator; do
             docker tag ${img}:${GITHUB_SHA::12} $REGISTRY/${img}:${GITHUB_SHA::12}
-            docker push $REGISTRY/${img}:${GITHUB_SHA::12}
+            docker push --platform linux/amd64 $REGISTRY/${img}:${GITHUB_SHA::12}
             digest=$(docker inspect --format='{{index .RepoDigests 0}}' $REGISTRY/${img}:${GITHUB_SHA::12})
             cosign sign --yes "$digest"
             cosign attest --yes --type spdxjson --predicate sbom/${img}.spdx.json "$digest"
