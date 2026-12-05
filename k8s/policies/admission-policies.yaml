@@ -1,0 +1,91 @@
+# Admission policies for the shop namespace, written in CEL with Kubernetes' built-in
+# ValidatingAdmissionPolicy (no extra policy engine to install or upgrade). Anything that breaks
+# them is refused before it runs. The namespace's "restricted" Pod Security Standard separately
+# blocks privileged and root containers and requires all Linux capabilities to be dropped.
+---
+# Every container must declare CPU and memory limits, so one workload cannot starve the rest.
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: shop-require-limits
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+      - { apiGroups: [""], apiVersions: [v1], operations: [CREATE, UPDATE], resources: [pods] }
+      - { apiGroups: [apps], apiVersions: [v1], operations: [CREATE, UPDATE], resources: [deployments] }
+  variables:
+    - name: containers
+      expression: "object.kind == 'Pod' ? object.spec.containers : object.spec.template.spec.containers"
+  validations:
+    - expression: "variables.containers.all(c, has(c.resources) && has(c.resources.limits) && 'cpu' in c.resources.limits && 'memory' in c.resources.limits)"
+      message: "Every container must declare CPU and memory limits."
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: shop-require-limits
+spec:
+  policyName: shop-require-limits
+  validationActions: [Deny]
+  matchResources:
+    namespaceSelector:
+      matchLabels: { kubernetes.io/metadata.name: shop }
+---
+# Images must use a fixed tag, so every release is reproducible and can be rolled back.
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: shop-fixed-image-tag
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+      - { apiGroups: [""], apiVersions: [v1], operations: [CREATE, UPDATE], resources: [pods] }
+      - { apiGroups: [apps], apiVersions: [v1], operations: [CREATE, UPDATE], resources: [deployments] }
+  variables:
+    - name: containers
+      expression: "object.kind == 'Pod' ? object.spec.containers : object.spec.template.spec.containers"
+  validations:
+    - expression: "variables.containers.all(c, c.image.split('/')[size(c.image.split('/')) - 1].contains(':') && !c.image.endsWith(':latest'))"
+      message: "Images must use a fixed tag, not ':latest' or no tag."
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: shop-fixed-image-tag
+spec:
+  policyName: shop-fixed-image-tag
+  validationActions: [Deny]
+  matchResources:
+    namespaceSelector:
+      matchLabels: { kubernetes.io/metadata.name: shop }
+---
+# Kubernetes can only heal what it can see: every container needs liveness and readiness probes.
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: shop-require-probes
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+      - { apiGroups: [""], apiVersions: [v1], operations: [CREATE, UPDATE], resources: [pods] }
+      - { apiGroups: [apps], apiVersions: [v1], operations: [CREATE, UPDATE], resources: [deployments] }
+  variables:
+    - name: containers
+      expression: "object.kind == 'Pod' ? object.spec.containers : object.spec.template.spec.containers"
+  validations:
+    - expression: "variables.containers.all(c, has(c.livenessProbe) && has(c.readinessProbe))"
+      message: "Every container needs liveness and readiness probes."
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: shop-require-probes
+spec:
+  policyName: shop-require-probes
+  validationActions: [Deny]
+  matchResources:
+    namespaceSelector:
+      matchLabels: { kubernetes.io/metadata.name: shop }

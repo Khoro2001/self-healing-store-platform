@@ -85,7 +85,7 @@ jobs:
         with: { terraform_wrapper: false }
       - uses: actions/download-artifact@v4
         with: { name: images }
-      - name: Create the platform with Terraform (cluster, monitoring, policy engine, metrics)
+      - name: Create the platform with Terraform (cluster, monitoring, alerting, metrics)
         working-directory: infra/terraform
         run: |
           terraform init -input=false
@@ -105,7 +105,7 @@ jobs:
           kubectl create secret generic shop-secrets -n shop \
             --from-literal=admin-token=$(openssl rand -hex 16) --from-literal=chaos-token=$(openssl rand -hex 16)
           kubectl apply -f k8s/policies/
-          kubectl wait --for=condition=Ready clusterpolicy --all --timeout=120s
+          sleep 10                           # let the API server compile and load the CEL policies
           kubectl kustomize k8s/base \
             | sed -e "s#image: shop-api:dev#image: shop-api:${GITHUB_SHA::12}#" \
                   -e "s#image: remediator:dev#image: remediator:${GITHUB_SHA::12}#" \

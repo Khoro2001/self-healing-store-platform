@@ -13,7 +13,6 @@ variable "chart_versions" {
   type = map(string)
   default = {
     "kube-prometheus-stack" = null
-    "kyverno"               = null
     "metrics-server"        = null
   }
 }

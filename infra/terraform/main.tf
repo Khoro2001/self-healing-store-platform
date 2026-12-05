@@ -1,4 +1,5 @@
-# The whole platform as code: a Kubernetes cluster plus monitoring, alerting, policy and autoscaling.
+# The whole platform as code: a Kubernetes cluster plus monitoring, alerting and autoscaling.
+# (Admission policies use Kubernetes' built-in ValidatingAdmissionPolicy, see k8s/policies.)
 # Locally and in CI the cluster is kind (Kubernetes in Docker), so the full platform runs for free.
 
 resource "kind_cluster" "platform" {
@@ -48,19 +49,6 @@ resource "helm_release" "monitoring" {
   timeout          = 900
   wait             = true
   values           = [file("${path.module}/values/kube-prometheus-stack.yaml")]
-}
-
-# Admission policies: unsafe workloads are refused before they run
-resource "helm_release" "kyverno" {
-  name             = "kyverno"
-  repository       = "https://kyverno.github.io/kyverno/"
-  chart            = "kyverno"
-  version          = var.chart_versions["kyverno"]
-  namespace        = "kyverno"
-  create_namespace = true
-  timeout          = 600
-  wait             = true
-  values           = [file("${path.module}/values/kyverno.yaml")]
 }
 
 # CPU and memory metrics for the HorizontalPodAutoscaler
