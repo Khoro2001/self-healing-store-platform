@@ -38,12 +38,8 @@ jobs:
           kubectl kustomize k8s/base > rendered.yaml
           ./kubeconform -strict -summary -ignore-missing-schemas rendered.yaml k8s/policies/*.yaml
       - name: Scan infrastructure code for misconfigurations
-        uses: aquasecurity/trivy-action@0.28.0
-        with:
-          scan-type: config
-          scan-ref: .
-          severity: CRITICAL
-          exit-code: "1"
+        run: |
+          docker run --rm -v "$PWD":/src aquasec/trivy:0.57.1 config --severity CRITICAL --exit-code 1 /src
 
   # 2. Build, scan and describe the images ---------------------------------------------------------
   build:
