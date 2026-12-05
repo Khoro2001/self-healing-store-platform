@@ -1,5 +1,6 @@
-fastapi==0.115.6
-uvicorn==0.34.0
-prometheus-client==0.21.1
-httpx==0.28.1
-kubernetes==31.0.0
+fastapi==0.165.2
+starlette==1.7.0
+uvicorn==0.54.0
+prometheus-client==0.26.0
+httpx==0.29.0
+kubernetes==37.0.3
