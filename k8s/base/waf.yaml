@@ -1,0 +1,58 @@
+# Web application firewall: the official OWASP ModSecurity Core Rule Set image in front of the store
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: waf
+  namespace: shop
+  labels: { app: waf }
+spec:
+  replicas: 2
+  selector:
+    matchLabels: { app: waf }
+  template:
+    metadata:
+      labels: { app: waf }
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 101
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: waf
+          image: owasp/modsecurity-crs:nginx-alpine
+          imagePullPolicy: IfNotPresent
+          ports: [{ name: http, containerPort: 8080 }]
+          env:
+            - { name: BACKEND, value: "http://shop-api.shop.svc.cluster.local:8000" }
+            - { name: PORT, value: "8080" }
+            - { name: MODSEC_RULE_ENGINE, value: "On" }          # block, not just detect
+            - { name: PARANOIA, value: "1" }
+            - { name: ANOMALY_INBOUND, value: "5" }
+            - { name: ANOMALY_OUTBOUND, value: "4" }
+            - { name: ALLOWED_METHODS, value: "GET HEAD POST OPTIONS" }
+            - { name: SERVER_TOKENS, value: "off" }
+            - { name: MODSEC_AUDIT_LOG_FORMAT, value: "JSON" }
+          resources:
+            requests: { cpu: 50m, memory: 64Mi }
+            limits: { cpu: 500m, memory: 256Mi }
+          readinessProbe:
+            httpGet: { path: /healthz, port: http }
+            periodSeconds: 5
+          livenessProbe:
+            httpGet: { path: /healthz, port: http }
+            periodSeconds: 10
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: { drop: [ALL] }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: waf
+  namespace: shop
+  labels: { app: waf }
+spec:
+  type: NodePort
+  selector: { app: waf }
+  ports: [{ name: http, port: 8080, targetPort: http, nodePort: 30080 }]

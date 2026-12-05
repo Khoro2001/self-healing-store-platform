@@ -1,0 +1,57 @@
+# Admission policies for the shop namespace. Anything that breaks them is refused before it runs.
+# Kubernetes' "restricted" Pod Security Standard on the namespace separately blocks privileged and root containers
+# and requires all Linux capabilities to be dropped.
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: require-resource-limits
+  annotations: { policies.kyverno.io/description: "Every container must declare CPU and memory limits, so one workload cannot starve the rest." }
+spec:
+  validationFailureAction: Enforce
+  background: false
+  rules:
+    - name: limits
+      match: { any: [{ resources: { kinds: [Pod], namespaces: [shop] } }] }
+      validate:
+        message: "CPU and memory limits are required."
+        pattern:
+          spec:
+            containers:
+              - resources: { limits: { cpu: "?*", memory: "?*" } }
+---
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: disallow-latest-tag
+  annotations: { policies.kyverno.io/description: "Images must use a fixed tag, so every release is reproducible and can be rolled back." }
+spec:
+  validationFailureAction: Enforce
+  background: false
+  rules:
+    - name: fixed-tag
+      match: { any: [{ resources: { kinds: [Pod], namespaces: [shop] } }] }
+      validate:
+        message: "Images must use a fixed tag, not ':latest' or no tag."
+        pattern:
+          spec:
+            containers:
+              - image: "*:* & !*:latest"
+---
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: require-health-probes
+  annotations: { policies.kyverno.io/description: "Kubernetes can only heal what it can see: every container needs liveness and readiness probes." }
+spec:
+  validationFailureAction: Enforce
+  background: false
+  rules:
+    - name: probes
+      match: { any: [{ resources: { kinds: [Pod], namespaces: [shop] } }] }
+      validate:
+        message: "Liveness and readiness probes are required."
+        pattern:
+          spec:
+            containers:
+              - livenessProbe: { periodSeconds: ">0" }
+                readinessProbe: { periodSeconds: ">0" }

@@ -1,0 +1,3 @@
+args:
+  - --kubelet-insecure-tls       # kind's kubelets use self-signed certificates
+  - --metric-resolution=15s

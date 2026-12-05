@@ -1,0 +1,41 @@
+# What "something is wrong" means, in numbers. Each alert maps to a runbook in remediator/autopilot.py.
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: shop-alerts
+  namespace: shop
+spec:
+  groups:
+    - name: shop.self-healing
+      interval: 5s
+      rules:
+        - alert: ShopMemoryLeak
+          expr: max by (pod) (shop_memory_used_bytes / shop_memory_limit_bytes) > 0.6
+          for: 10s
+          labels: { severity: critical }
+          annotations: { summary: "{{ $labels.pod }} is using {{ $value | humanizePercentage }} of its memory limit and rising" }
+        - alert: ShopDiskFilling
+          expr: max by (pod) (shop_data_used_bytes / shop_data_capacity_bytes) > 0.5
+          for: 10s
+          labels: { severity: warning }
+          annotations: { summary: "{{ $labels.pod }} data volume is {{ $value | humanizePercentage }} full" }
+        - alert: ShopHighErrorRate
+          expr: |
+            sum(rate(shop_http_requests_total{route!="blocked",status=~"5.."}[30s]))
+              / sum(rate(shop_http_requests_total{route!="blocked"}[30s])) > 0.05
+          for: 15s
+          labels: { severity: critical }
+          annotations: { summary: "{{ $value | humanizePercentage }} of requests are failing" }
+        - alert: ShopHighLatency
+          expr: histogram_quantile(0.95, sum by (le) (rate(shop_http_request_seconds_bucket{route!~"/health.*|/metrics"}[30s]))) > 0.5
+          for: 15s
+          labels: { severity: warning }
+          annotations: { summary: "95th percentile response time is {{ $value | humanizeDuration }}" }
+        - alert: ShopPodCrashLoop
+          expr: increase(kube_pod_container_status_restarts_total{namespace="shop",container="shop-api"}[2m]) > 2
+          labels: { severity: critical }
+          annotations: { summary: "{{ $labels.pod }} restarted {{ $value }} times in 2 minutes" }
+        - alert: ShopAttackSpike
+          expr: sum(rate(shop_attacks_blocked_total[1m])) > 0.1
+          labels: { severity: info }
+          annotations: { summary: "Attacks reaching the application layer: {{ $value | printf \"%.2f\" }}/s" }

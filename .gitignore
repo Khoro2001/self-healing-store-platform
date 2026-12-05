@@ -1,0 +1,11 @@
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+.terraform/
+*.tfstate*
+.terraform.lock.hcl.bak
+images.tar
+rendered.yaml
+kind
+kubeconform

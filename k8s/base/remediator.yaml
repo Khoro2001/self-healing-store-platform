@@ -1,0 +1,95 @@
+# The autopilot. Its service account can only do what its runbooks need, and only in this namespace.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: remediator
+  namespace: shop
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: remediator
+  namespace: shop
+rules:
+  - { apiGroups: [""], resources: [pods], verbs: [get, list, delete] }
+  - { apiGroups: [apps], resources: [deployments], verbs: [get, patch] }
+  - { apiGroups: [apps], resources: [replicasets], verbs: [list] }
+  - { apiGroups: [autoscaling], resources: [horizontalpodautoscalers], verbs: [get, patch] }
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: remediator
+  namespace: shop
+subjects: [{ kind: ServiceAccount, name: remediator, namespace: shop }]
+roleRef: { apiGroup: rbac.authorization.k8s.io, kind: Role, name: remediator }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: remediator
+  namespace: shop
+  labels: { app: remediator }
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app: remediator }
+  template:
+    metadata:
+      labels: { app: remediator }
+    spec:
+      serviceAccountName: remediator
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10002
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: remediator
+          image: remediator:dev
+          imagePullPolicy: IfNotPresent
+          ports: [{ name: http, containerPort: 8080 }]
+          env:
+            - { name: TARGET_NAMESPACE, value: shop }
+            - { name: COOLDOWN_SECONDS, value: "90" }
+            - { name: INCIDENT_LOG, value: /var/lib/remediator/incidents.jsonl }
+            - name: ADMIN_TOKEN
+              valueFrom: { secretKeyRef: { name: shop-secrets, key: admin-token } }
+          resources:
+            requests: { cpu: 50m, memory: 96Mi }
+            limits: { cpu: 300m, memory: 256Mi }
+          readinessProbe:
+            httpGet: { path: /healthz, port: http }
+            periodSeconds: 5
+          livenessProbe:
+            httpGet: { path: /healthz, port: http }
+            periodSeconds: 10
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+          volumeMounts:
+            - { name: state, mountPath: /var/lib/remediator }
+      volumes:
+        - name: state
+          emptyDir: { sizeLimit: 16Mi }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: remediator
+  namespace: shop
+  labels: { app: remediator }
+spec:
+  selector: { app: remediator }
+  ports: [{ name: http, port: 8080, targetPort: http }]
+---
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: remediator
+  namespace: shop
+spec:
+  selector:
+    matchLabels: { app: remediator }
+  endpoints:
+    - { port: http, path: /metrics, interval: 5s }

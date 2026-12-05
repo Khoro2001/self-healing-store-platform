@@ -1,0 +1,166 @@
+name: Platform CI/CD
+on:
+  push:
+    branches: [main]
+    paths-ignore: ["evidence/**", "docs/**", "README.md"]
+  pull_request:
+  schedule:
+    - cron: "37 2 * * 0"      # weekly: re-prove the platform still heals and defends itself
+  workflow_dispatch: {}
+permissions:
+  contents: read
+concurrency:
+  group: platform-${{ github.ref }}
+  cancel-in-progress: false
+env:
+  CLUSTER: store-platform
+  KIND_VERSION: v0.25.0
+
+jobs:
+  # 1. Fast checks on every change ---------------------------------------------------------------
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - name: Unit tests (store service and autopilot)
+        run: |
+          pip install -r app/requirements.txt -r remediator/requirements.txt pytest
+          python -m pytest -q tests
+      - uses: hashicorp/setup-terraform@v3
+      - name: Terraform format and validate
+        working-directory: infra/terraform
+        run: terraform fmt -check -recursive && terraform init -backend=false -input=false && terraform validate
+      - name: Validate Kubernetes manifests against the API schemas
+        run: |
+          curl -sSL https://github.com/yannh/kubeconform/releases/download/v0.6.7/kubeconform-linux-amd64.tar.gz | tar xz
+          kubectl kustomize k8s/base > rendered.yaml
+          ./kubeconform -strict -summary -ignore-missing-schemas rendered.yaml k8s/policies/*.yaml
+      - name: Scan infrastructure code for misconfigurations
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          scan-type: config
+          scan-ref: .
+          severity: CRITICAL
+          exit-code: "1"
+
+  # 2. Build, scan and describe the images ---------------------------------------------------------
+  build:
+    needs: checks
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build images
+        run: |
+          docker build -t shop-api:${GITHUB_SHA::12} app
+          docker build -t remediator:${GITHUB_SHA::12} remediator
+      - name: Scan images for known vulnerabilities (fail on fixable critical/high)
+        run: |
+          for img in shop-api remediator; do
+            docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:0.57.1 image \
+              --severity CRITICAL,HIGH --ignore-unfixed --exit-code 1 --no-progress ${img}:${GITHUB_SHA::12}
+          done
+      - name: Software bill of materials (SBOM)
+        run: |
+          mkdir -p sbom
+          for img in shop-api remediator; do
+            docker run --rm -v /var/run/docker.sock:/var/run/docker.sock anchore/syft:v1.18.1 \
+              ${img}:${GITHUB_SHA::12} -o spdx-json > sbom/${img}.spdx.json
+          done
+      - name: Save images for the gate
+        run: docker save shop-api:${GITHUB_SHA::12} remediator:${GITHUB_SHA::12} -o images.tar
+      - uses: actions/upload-artifact@v4
+        with: { name: images, path: images.tar, retention-days: 3 }
+      - uses: actions/upload-artifact@v4
+        with: { name: sbom, path: sbom/ }
+
+  # 3. Release gate: build the platform, then break it and attack it ------------------------------
+  gate:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - uses: hashicorp/setup-terraform@v3
+        with: { terraform_wrapper: false }
+      - uses: actions/download-artifact@v4
+        with: { name: images }
+      - name: Create the platform with Terraform (cluster, monitoring, policy engine, metrics)
+        working-directory: infra/terraform
+        run: |
+          terraform init -input=false
+          terraform apply -auto-approve -input=false
+      - name: Load images into the cluster
+        run: |
+          docker load -i images.tar
+          curl -sSLo kind https://github.com/kubernetes-sigs/kind/releases/download/${KIND_VERSION}/kind-linux-amd64 && chmod +x kind
+          ./kind load docker-image shop-api:${GITHUB_SHA::12} remediator:${GITHUB_SHA::12} --name $CLUSTER
+      - name: Deploy the store, WAF, autopilot, alerts and policies
+        run: |
+          kubectl apply -f k8s/base/namespace.yaml
+          kubectl create secret generic shop-secrets -n shop \
+            --from-literal=admin-token=$(openssl rand -hex 16) --from-literal=chaos-token=$(openssl rand -hex 16)
+          kubectl apply -f k8s/policies/
+          kubectl wait --for=condition=Ready clusterpolicy --all --timeout=120s
+          kubectl kustomize k8s/base \
+            | sed -e "s#image: shop-api:dev#image: shop-api:${GITHUB_SHA::12}#" \
+                  -e "s#image: remediator:dev#image: remediator:${GITHUB_SHA::12}#" \
+                  -e "s#value: \"dev\"#value: \"${GITHUB_SHA::12}\"#" \
+            | kubectl apply -f -
+          for d in shop-api waf remediator; do kubectl rollout status deployment/$d -n shop --timeout=300s; done
+      - name: Run the release gate
+        env: { STORE_URL: "http://localhost:8080", PROM_URL: "http://localhost:9090" }
+        run: |
+          pip install httpx
+          python gate/run_gate.py
+      - name: Diagnostics on failure
+        if: failure()
+        run: |
+          kubectl get all,events -n shop || true
+          kubectl describe pods -n shop | tail -200 || true
+          kubectl logs -n shop deploy/remediator --tail=200 || true
+          kubectl get prometheusrules,servicemonitors -A || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: evidence, path: evidence/ }
+      - name: Publish evidence
+        if: always() && github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && hashFiles('evidence/latest.json') != ''
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add evidence
+          git diff --cached --quiet || (git commit -m "Release gate evidence ($(date -u +%Y-%m-%d))" && git pull --rebase && git push)
+
+  # 4. Only releases that survived the gate are published, signed and attested -------------------
+  release:
+    needs: gate
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+      id-token: write          # keyless signing with the workflow's own identity (Sigstore)
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { name: images }
+      - uses: actions/download-artifact@v4
+        with: { name: sbom, path: sbom }
+      - uses: sigstore/cosign-installer@v3
+      - name: Push, sign and attest
+        env: { REGISTRY: "ghcr.io/khoro2001" }
+        run: |
+          docker load -i images.tar
+          echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+          for img in shop-api remediator; do
+            docker tag ${img}:${GITHUB_SHA::12} $REGISTRY/${img}:${GITHUB_SHA::12}
+            docker push $REGISTRY/${img}:${GITHUB_SHA::12}
+            digest=$(docker inspect --format='{{index .RepoDigests 0}}' $REGISTRY/${img}:${GITHUB_SHA::12})
+            cosign sign --yes "$digest"
+            cosign attest --yes --type spdxjson --predicate sbom/${img}.spdx.json "$digest"
+            echo "signed $digest"
+          done

@@ -1,0 +1,41 @@
+grafana:
+  enabled: false                # evidence is published to the project dashboard instead
+defaultRules:
+  create: false                 # only the platform's own alert rules (k8s/base/alerts.yaml)
+kubeEtcd: { enabled: false }
+kubeControllerManager: { enabled: false }
+kubeScheduler: { enabled: false }
+kubeProxy: { enabled: false }
+prometheus:
+  service: { type: NodePort, nodePort: 30090 }
+  prometheusSpec:
+    scrapeInterval: 5s          # fast detection for the release gate
+    evaluationInterval: 5s
+    retention: 6h
+    serviceMonitorSelectorNilUsesHelmValues: false
+    podMonitorSelectorNilUsesHelmValues: false
+    ruleSelectorNilUsesHelmValues: false
+    resources:
+      requests: { cpu: 200m, memory: 400Mi }
+alertmanager:
+  service: { type: NodePort, nodePort: 30093 }
+  config:
+    global: { resolve_timeout: 1m }
+    route:
+      receiver: remediator
+      group_by: [alertname, pod]
+      group_wait: 3s
+      group_interval: 10s
+      repeat_interval: 5m
+      routes:
+        - receiver: "null"
+          matchers: ['alertname=~"Watchdog|InfoInhibitor"']
+    receivers:
+      - name: "null"
+      - name: remediator
+        webhook_configs:
+          - url: http://remediator.shop.svc.cluster.local:8080/alerts
+            send_resolved: true
+prometheusOperator:
+  resources:
+    requests: { cpu: 50m, memory: 100Mi }
