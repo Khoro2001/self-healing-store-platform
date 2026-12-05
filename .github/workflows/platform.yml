@@ -14,7 +14,6 @@ concurrency:
   cancel-in-progress: false
 env:
   CLUSTER: store-platform
-  KIND_VERSION: v0.25.0
 
 jobs:
   # 1. Fast checks on every change ---------------------------------------------------------------
@@ -94,8 +93,12 @@ jobs:
       - name: Load images into the cluster
         run: |
           docker load -i images.tar
-          curl -sSLo kind https://github.com/kubernetes-sigs/kind/releases/download/${KIND_VERSION}/kind-linux-amd64 && chmod +x kind
-          ./kind load docker-image shop-api:${GITHUB_SHA::12} remediator:${GITHUB_SHA::12} --name $CLUSTER
+          # import straight into containerd on every node (what `kind load` does, without its version coupling)
+          for node in $(docker ps --filter "label=io.x-k8s.kind.cluster=$CLUSTER" --format '{{.Names}}'); do
+            docker save shop-api:${GITHUB_SHA::12} remediator:${GITHUB_SHA::12} \
+              | docker exec -i "$node" ctr --namespace=k8s.io images import --digests -
+            echo "loaded images into $node"
+          done
       - name: Deploy the store, WAF, autopilot, alerts and policies
         run: |
           kubectl apply -f k8s/base/namespace.yaml

@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Self-Healing Store Platform | Release Gate Evidence</title>
+<meta name="description" content="Evidence from the release gate: faults injected, attacks launched, and how fast the platform detected and recovered.">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<style>
+  :root { --navy:#1F3A5F; --teal:#2A7F8E; --ink:#1F2933; --muted:#607080; --line:#E3E8EE; --bg:#F5F7FA;
+          --green:#2E9E5B; --red:#D64545; --amber:#E59A00; --grey:#7A8899; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:"Segoe UI",system-ui,-apple-system,Roboto,sans-serif; color:var(--ink); background:var(--bg); }
+  header { background:var(--navy); color:#fff; padding:22px 32px 18px; }
+  header h1 { margin:0; font-size:24px; font-weight:600; }
+  header p { margin:6px 0 0; color:#C9D6E6; font-size:14px; }
+  main { max-width:1280px; margin:0 auto; padding:20px 24px 40px; }
+  .verdict { display:flex; align-items:center; gap:14px; background:#fff; border:1px solid var(--line); border-radius:10px; padding:14px 18px; margin-bottom:16px; }
+  .verdict .big { font-size:20px; font-weight:700; padding:6px 14px; border-radius:8px; }
+  .verdict .big.pass { background:#E3F4EA; color:#1E7A45; } .verdict .big.fail { background:#FBE4E4; color:#9B2C2C; }
+  .verdict p { margin:0; font-size:14px; color:var(--muted); line-height:1.5; }
+  .kpis { display:grid; grid-template-columns:repeat(6,1fr); gap:12px; margin-bottom:16px; }
+  .kpi { background:#fff; border:1px solid var(--line); border-radius:10px; padding:14px 16px; }
+  .kpi .label { font-size:12px; color:var(--muted); }
+  .kpi .value { font-size:24px; font-weight:600; margin-top:4px; }
+  .kpi .delta { font-size:12px; margin-top:4px; color:var(--grey); }
+  .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:12px; }
+  .card { background:#fff; border:1px solid var(--line); border-radius:10px; padding:16px; margin-bottom:12px; }
+  .grid2 .card { margin-bottom:0; }
+  .card h2 { margin:0 0 4px; font-size:15px; font-weight:600; color:var(--navy); }
+  .card .sub { font-size:12px; color:var(--muted); margin-bottom:10px; }
+  .chartbox { position:relative; height:280px; }
+  table { width:100%; border-collapse:collapse; font-size:13px; }
+  th, td { text-align:left; padding:7px 8px; border-bottom:1px solid var(--line); vertical-align:top; }
+  th { color:var(--muted); font-weight:600; font-size:12px; }
+  td.num, th.num { text-align:right; font-variant-numeric:tabular-nums; white-space:nowrap; }
+  .tag { display:inline-block; font-size:11px; font-weight:600; padding:2px 8px; border-radius:999px; white-space:nowrap; }
+  .tag.pass { background:#E3F4EA; color:#1E7A45; } .tag.fail { background:#FBE4E4; color:#9B2C2C; }
+  .small { font-size:12px; color:var(--muted); }
+  .incidents { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; }
+  .inc { border:1px solid var(--line); border-radius:8px; padding:10px 12px; font-size:12.5px; }
+  .inc b { color:var(--navy); }
+  .inc ol { margin:6px 0 0 16px; padding:0; color:var(--muted); }
+  .flow { display:flex; align-items:center; gap:6px; flex-wrap:wrap; font-size:12px; }
+  .flow span { background:#EEF3F8; border:1px solid #D5DFEA; border-radius:6px; padding:5px 9px; color:var(--navy); font-weight:600; }
+  .flow i { color:var(--grey); font-style:normal; }
+  .runs { display:flex; gap:4px; flex-wrap:wrap; }
+  .runs span { width:16px; height:16px; border-radius:3px; display:inline-block; }
+  #error { display:none; background:#FBE4E4; color:#9B2C2C; padding:12px 16px; border-radius:8px; margin-bottom:16px; }
+  footer { max-width:1280px; margin:0 auto; padding:0 24px 40px; font-size:13px; color:var(--muted); line-height:1.6; }
+  footer a { color:var(--teal); }
+  @media (max-width:1000px) { .kpis { grid-template-columns:repeat(3,1fr); } .grid2, .incidents { grid-template-columns:1fr; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>Self-Healing, Self-Defending Store Platform</h1>
+  <p>Every release is broken on purpose and attacked before it ships. This page shows the evidence from the latest release gate.</p>
+</header>
+<main>
+  <div id="error"></div>
+  <div class="verdict" id="verdict"></div>
+  <section class="kpis" id="kpis"></section>
+
+  <div class="grid2">
+    <section class="card">
+      <h2>How fast the platform noticed and recovered</h2>
+      <div class="sub">Seconds from injecting the fault to detection, and to customers being fine again.</div>
+      <div class="chartbox"><canvas id="timeChart"></canvas></div>
+    </section>
+    <section class="card">
+      <h2>What customers saw</h2>
+      <div class="sub">Share of customer requests that succeeded while each fault was happening (traffic flows the whole time).</div>
+      <div class="chartbox"><canvas id="availChart"></canvas></div>
+    </section>
+  </div>
+
+  <section class="card">
+    <h2>Self-healing scenarios</h2>
+    <div class="sub">Each fault is injected into the live cluster while customer traffic runs through the firewall.</div>
+    <table id="healTable"></table>
+  </section>
+
+  <div class="grid2">
+    <section class="card">
+      <h2>Attacks launched against the store</h2>
+      <div class="sub">Each attack is sent through the firewall, and again straight to the app (bypassing it) to prove the second layer holds.</div>
+      <table id="attackTable"></table>
+    </section>
+    <section class="card">
+      <h2>Unsafe deployments refused</h2>
+      <div class="sub">Workloads that break the platform's rules are rejected before they can run.</div>
+      <table id="policyTable"></table>
+    </section>
+  </div>
+
+  <section class="card">
+    <h2>Incident reports written by the autopilot</h2>
+    <div class="sub">Every alert becomes an incident with a timeline: detected, fixed, resolved.</div>
+    <div class="incidents" id="incidents"></div>
+  </section>
+
+  <section class="card">
+    <h2>How it works</h2>
+    <div class="flow" style="margin-bottom:12px">
+      <span>Terraform: Kubernetes cluster + monitoring + policy engine</span><i>→</i><span>Images built, scanned, SBOM</span><i>→</i>
+      <span>Store behind OWASP WAF</span><i>→</i><span>Prometheus alerts</span><i>→</i><span>Autopilot runs a runbook</span><i>→</i>
+      <span>Release gate: faults + attacks</span><i>→</i><span>Passed? Sign and publish</span>
+    </div>
+    <div class="grid2" style="margin-bottom:0">
+      <div><table id="envTable"></table></div>
+      <div><div class="small" style="margin-bottom:6px">Gate history (green = passed)</div><div class="runs" id="runs"></div></div>
+    </div>
+  </section>
+</main>
+<footer>
+  Code, infrastructure and the gate itself: <a href="https://github.com/Khoro2001/self-healing-store-platform">github.com/Khoro2001/self-healing-store-platform</a>.
+  The gate runs in GitHub Actions on every change and weekly.
+</footer>
+<script>
+const params = new URLSearchParams(location.search);
+const BASE = params.get("data") || "https://raw.githubusercontent.com/Khoro2001/self-healing-store-platform/main/evidence/";
+Chart.defaults.font.family = '"Segoe UI",system-ui,sans-serif'; Chart.defaults.font.size = 11; Chart.defaults.color = "#607080";
+const fmt = (v, d=0) => v == null || isNaN(v) ? "–" : Number(v).toLocaleString("en-US", { minimumFractionDigits:d, maximumFractionDigits:d });
+const tag = ok => `<span class="tag ${ok ? "pass" : "fail"}">${ok ? "passed" : "failed"}</span>`;
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;" }[c]));
+
+(async () => {
+  try {
+    const ev = await fetch(BASE + "latest.json").then(r => r.json());
+    const hist = (await fetch(BASE + "history.jsonl").then(r => r.ok ? r.text() : "")).trim().split("\n").filter(Boolean).map(JSON.parse);
+    const sc = ev.scenarios, heal = sc.filter(s => s.category === "self-healing"),
+          atk = sc.filter(s => s.category === "self-defending"), pol = sc.filter(s => s.category === "policy");
+    const passed = sc.filter(s => s.passed).length;
+    document.getElementById("verdict").innerHTML = `<div class="big ${ev.passed ? "pass" : "fail"}">${ev.passed ? "GATE PASSED" : "GATE FAILED"}</div>
+      <p>Run on ${ev.run_at.replace("T", " ").slice(0, 16)} UTC (commit ${esc(ev.environment.git_sha)}), taking ${fmt(ev.duration_s / 60, 0)} minutes.
+      ${passed} of ${sc.length} checks passed while ${fmt(ev.customer_requests)} customer requests flowed through the store.</p>`;
+    const avg = a => a.length ? a.reduce((x, y) => x + y, 0) / a.length : null;
+    const det = heal.map(s => s.detected_after_s).filter(v => v != null), rec = heal.map(s => s.recovered_after_s).filter(v => v != null);
+    const kpi = (l, v, d) => `<div class="kpi"><div class="label">${l}</div><div class="value">${v}</div><div class="delta">${d}</div></div>`;
+    document.getElementById("kpis").innerHTML =
+      kpi("Checks passed", `${passed}/${sc.length}`, "faults, attacks, policies") +
+      kpi("Customer availability", fmt(ev.overall_availability_pct, 2) + "%", "during the whole gate") +
+      kpi("Average time to detect", fmt(avg(det), 0) + " s", "fault injected → noticed") +
+      kpi("Average time to recover", fmt(avg(rec), 0) + " s", "fault injected → fixed") +
+      kpi("Attacks blocked", `${atk.filter(a => a.name.startsWith("Attack") && a.passed).length}/${atk.filter(a => a.name.startsWith("Attack")).length}`, "at the firewall and in the app") +
+      kpi("Unsafe deployments refused", `${pol.filter(p => p.passed).length}/${pol.length}`, "by admission policy");
+
+    const labels = heal.map(s => s.name);
+    new Chart(document.getElementById("timeChart"), { type:"bar", data:{ labels, datasets:[
+      { label:"Detected after (s)", data:heal.map(s => s.detected_after_s), backgroundColor:"#E59A00" },
+      { label:"Recovered after (s)", data:heal.map(s => s.recovered_after_s), backgroundColor:"#1F3A5F" }] },
+      options:{ responsive:true, maintainAspectRatio:false, animation:false, plugins:{ legend:{ position:"bottom" } },
+        scales:{ x:{ grid:{ display:false } }, y:{ grid:{ color:"#EEF1F4" }, title:{ display:true, text:"seconds" } } } } });
+    new Chart(document.getElementById("availChart"), { type:"bar", data:{ labels, datasets:[
+      { data:heal.map(s => s.availability_pct), backgroundColor:heal.map(s => (s.availability_pct ?? 0) >= 99 ? "#2E9E5B" : "#E59A00") }] },
+      options:{ responsive:true, maintainAspectRatio:false, animation:false, plugins:{ legend:{ display:false } },
+        scales:{ x:{ grid:{ display:false } }, y:{ min:90, max:100, grid:{ color:"#EEF1F4" }, ticks:{ callback:v => v + "%" } } } } });
+
+    document.getElementById("healTable").innerHTML = `<tr><th>Fault</th><th>What happened</th><th>Detected by</th><th class="num">Detected</th>
+      <th>Automatic fix</th><th class="num">Recovered</th><th class="num">Availability</th><th>Result</th></tr>` +
+      heal.map(s => `<tr><td><b>${esc(s.name)}</b></td><td>${esc(s.description)}</td><td>${esc(s.detected_by)}</td><td class="num">${fmt(s.detected_after_s, 0)} s</td>
+        <td>${esc(s.action)}</td><td class="num">${fmt(s.recovered_after_s, 0)} s</td><td class="num">${fmt(s.availability_pct, 1)}%</td><td>${tag(s.passed)}</td></tr>`).join("");
+    document.getElementById("attackTable").innerHTML = `<tr><th>Attack</th><th>Through the firewall</th><th>Straight to the app</th><th>Result</th></tr>` +
+      atk.map(a => `<tr><td>${esc(a.name.replace("Attack: ", ""))}<div class="small">${esc(a.description)}</div></td>
+        <td>${a.details.through_waf ? `${a.details.through_waf} · ${esc(a.details.blocked_at_edge_by)}` : esc(a.action)}</td>
+        <td>${a.details.direct_to_app ? `${a.details.direct_to_app} · ${esc(a.details.blocked_in_app_by)}` : ""}</td><td>${tag(a.passed)}</td></tr>`).join("");
+    document.getElementById("policyTable").innerHTML = `<tr><th>Workload with…</th><th>Outcome</th><th>Result</th></tr>` +
+      pol.map(p => `<tr><td>${esc(p.name.replace("Policy: ", ""))}<div class="small">${esc(p.details.message).slice(0, 160)}</div></td><td>${esc(p.action)}</td><td>${tag(p.passed)}</td></tr>`).join("");
+    document.getElementById("incidents").innerHTML = (ev.incidents || []).map(i => `<div class="inc"><b>${esc(i.id)} · ${esc(i.alert)}</b>
+      <div>${esc(i.summary)}</div><div class="small">Runbook: ${esc(i.runbook)} · ${esc(i.action_result)}</div>
+      <ol>${(i.timeline || []).map(t => `<li>${esc(t.at.slice(11, 19))} ${esc(t.event)}</li>`).join("")}</ol></div>`).join("") || "<div class='small'>No incidents recorded.</div>";
+    const e = ev.environment;
+    document.getElementById("envTable").innerHTML = `<tr><th>Component</th><th>Version</th></tr><tr><td>Kubernetes</td><td>${esc(e.kubernetes)}</td></tr>` +
+      Object.entries(e.charts || {}).map(([k, v]) => `<tr><td>${esc(k)}</td><td>${esc(v)}</td></tr>`).join("") +
+      (e.images || []).map(i => `<tr><td>image</td><td>${esc(i)}</td></tr>`).join("");
+    document.getElementById("runs").innerHTML = hist.map(h => `<span title="${esc(h.run_at)}: ${h.passed ? "passed" : "failed " + esc((h.failed || []).join(", "))}"
+      style="background:${h.passed ? "#2E9E5B" : "#D64545"}"></span>`).join("");
+  } catch (err) {
+    const el = document.getElementById("error"); el.style.display = "block"; el.textContent = "Could not load the gate evidence: " + err;
+  }
+})();
+</script>
+</body>
+</html>
