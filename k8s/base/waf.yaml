@@ -1,4 +1,24 @@
 # Web application firewall: the official OWASP ModSecurity Core Rule Set image in front of the store
+# Upstream for the store with automatic retries. The store Service is listed three times so
+# that, when a request lands on a pod that has just crashed, nginx can retry it: each new
+# connection goes through the Service again and reaches a healthy replica. nginx never repeats
+# an order (POST) that already reached the store, so an order is never placed twice.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: waf-upstream
+  namespace: shop
+data:
+  upstream.conf: |
+    upstream shop_api {
+        server shop-api.shop.svc.cluster.local:8000 max_fails=0;
+        server shop-api.shop.svc.cluster.local:8000 max_fails=0;
+        server shop-api.shop.svc.cluster.local:8000 max_fails=0;
+    }
+    proxy_next_upstream error timeout http_502 http_503;
+    proxy_next_upstream_tries 3;
+    proxy_next_upstream_timeout 5s;
+---
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -24,7 +44,7 @@ spec:
           imagePullPolicy: IfNotPresent
           ports: [{ name: http, containerPort: 8080 }]
           env:
-            - { name: BACKEND, value: "http://shop-api.shop.svc.cluster.local:8000" }
+            - { name: BACKEND, value: "http://shop_api" }                  # the retrying upstream below
             - { name: PORT, value: "8080" }
             - { name: MODSEC_RULE_ENGINE, value: "On" }          # block, not just detect
             - { name: PARANOIA, value: "1" }
@@ -42,9 +62,14 @@ spec:
           livenessProbe:
             httpGet: { path: /healthz, port: http }
             periodSeconds: 10
+          volumeMounts:
+            - { name: upstream, mountPath: /etc/nginx/conf.d/upstream.conf, subPath: upstream.conf, readOnly: true }
           securityContext:
             allowPrivilegeEscalation: false
             capabilities: { drop: [ALL] }
+      volumes:
+        - name: upstream
+          configMap: { name: waf-upstream }
 ---
 apiVersion: autoscaling/v2
 kind: HorizontalPodAutoscaler
