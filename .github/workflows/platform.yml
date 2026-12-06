@@ -158,7 +158,8 @@ jobs:
           for img in shop-api remediator; do
             docker tag ${img}:${GITHUB_SHA::12} $REGISTRY/${img}:${GITHUB_SHA::12}
             docker push --platform linux/amd64 $REGISTRY/${img}:${GITHUB_SHA::12}
-            digest=$(docker inspect --format='{{index .RepoDigests 0}}' $REGISTRY/${img}:${GITHUB_SHA::12})
+            digest=$(docker inspect --format='{{range .RepoDigests}}{{println .}}{{end}}' $REGISTRY/${img}:${GITHUB_SHA::12} | grep "^$REGISTRY/${img}@" | head -1)
+            test -n "$digest"
             cosign sign --yes "$digest"
             cosign attest --yes --type spdxjson --predicate sbom/${img}.spdx.json "$digest"
             echo "signed $digest"
