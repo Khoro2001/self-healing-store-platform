@@ -28,16 +28,16 @@ On every change, and weekly, GitHub Actions builds the whole platform from code 
 
 The gate measures **time to detect**, **time to recover** and **customer availability** for every fault, and publishes them to the [dashboard](https://khoro2001.github.io/self-healing-store-platform/). The raw results are in [`evidence/latest.json`](evidence/latest.json), with the run history in [`evidence/history.jsonl`](evidence/history.jsonl).
 
-### Results from a full gate run (5 December 2026)
-18 of 18 checks passed in 6 minutes 39 seconds, with 4,739 customer requests flowing through the store the whole time. Overall availability was **96.8%** while the platform was being broken on purpose. Every run since is on the [dashboard](https://khoro2001.github.io/self-healing-store-platform/).
+### Results from a full gate run (6 December 2026)
+18 of 18 checks passed in 6 minutes 38 seconds, with 4,727 customer requests flowing through the store the whole time. Overall availability was **96.5%** while the platform was being broken on purpose. Every run since is on the [dashboard](https://khoro2001.github.io/self-healing-store-platform/).
 
 | Fault | Detected after | Recovered after | Customer availability |
 |---|---|---|---|
-| Process crash | 1.2 s | 4.6 s | 97.8% |
-| Memory leak | 65 s | 78 s | 100% (the pod was replaced before it crashed) |
-| Disk filling up | 17 s | 23 s | 100% |
-| Bad release | 38 s | 69 s (rolled back) | 82.1% (147 failed requests before the rollback) |
-| Traffic spike | 25 s | — | 100%; store scaled from 3 to 8 replicas |
+| Process crash | 1.2 s | 4.0 s | 100% (requests that hit the crashed pod were retried on a healthy one) |
+| Memory leak | 61 s | 73 s | 100% (the pod was replaced before it crashed) |
+| Disk filling up | 18 s | 24 s | 100% |
+| Bad release | 39 s | 75 s (rolled back) | 81.5% (166 failed requests before the rollback) |
+| Traffic spike | 23 s | — | 100%; store scaled from 3 to 8 replicas |
 
 All 7 attacks were blocked at the firewall and again at the app, password guessing was cut off after 5 attempts, every normal shopper request succeeded, and all 4 unsafe deployments were refused.
 
@@ -50,6 +50,7 @@ The gate earned its place before the first release:
 2. **The automatic rollback didn't really roll back.** The autopilot patched the deployment's pod template, but Kubernetes merges environment-variable lists by name, so the faulty setting survived. The rollback now replaces the whole template.
 3. **Password guessing wasn't stopped.** Each of the 3 replicas counted attempts in its own memory, so an attacker's guesses were spread across pods and no pod reached the limit. The counter now lives in Redis, shared by all replicas, keyed by both client address and target account. It ignores spoofable `X-Forwarded-For` entries.
 4. **The policy engine changed underneath us.** Kyverno 1.20 stopped accepting its legacy policy type, so the admission rules were moved to Kubernetes' built-in **ValidatingAdmissionPolicy** (CEL), leaving one less component to run and upgrade.
+5. **A crash still cost customers.** Kubernetes restarted a crashed pod within seconds, but the requests already heading to it failed, and in one weekly run availability during the crash dipped to 95.7%, under the 97% target. The firewall now sends traffic to the store through an upstream that retries a failed connection on a healthy replica. An order that already reached the store is never repeated. Availability during a crash went to 100%.
 
 ---
 
