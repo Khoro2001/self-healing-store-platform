@@ -3,9 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com" data-theme>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin data-theme>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chivo:wght@400;600;700;800&family=Chivo+Mono:wght@400;500;600&display=swap" data-theme>
 <title>Self-Healing Store Platform | Release Gate Evidence</title>
 <meta name="description" content="Evidence from the release gate: faults injected, attacks launched, and how fast the platform detected and recovered.">
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script id="chart-theme">if (window.Chart) { Chart.defaults.font.family = "Chivo, system-ui, sans-serif"; Chart.defaults.color = "#3B5372"; Chart.defaults.borderColor = "rgba(29,78,137,.10)"; }</script>
 <style>
   :root { --navy:#1F3A5F; --teal:#2A7F8E; --ink:#1F2933; --muted:#607080; --line:#E3E8EE; --bg:#F5F7FA;
           --green:#2E9E5B; --red:#D64545; --amber:#E59A00; --grey:#7A8899; }
@@ -67,6 +71,26 @@
     .big, #pill { flex: none; min-width: auto; }
     .status, #verdict, .verdict { flex-wrap: wrap; }
   }
+</style>
+<style id="theme">
+  :root { --navy:#13447E; --ink:#132B47; --muted:#4E6582; --line:#C8D6E8; --bg:#EEF3FA; --green:#14865B; --red:#C83C3C; }
+  body { font-family:Chivo, system-ui, sans-serif;
+    background:var(--bg) linear-gradient(rgba(29,78,137,.05) 1px, transparent 1px) 0 0/24px 24px,
+               linear-gradient(90deg, rgba(29,78,137,.05) 1px, transparent 1px) 0 0/24px 24px; }
+  header { padding:40px 40px 34px; color:#fff;
+    background:linear-gradient(rgba(255,255,255,.09) 1px, transparent 1px) 0 0/22px 22px,
+               linear-gradient(90deg, rgba(255,255,255,.09) 1px, transparent 1px) 0 0/22px 22px,
+               linear-gradient(rgba(255,255,255,.05) 1px, transparent 1px) 0 0/5.5px 5.5px,
+               #13447E; border-bottom:2px solid #9EC2EC; }
+  header h1 { font-weight:800; font-size:clamp(28px, 4.8vw, 50px); line-height:1.04; letter-spacing:-.015em; max-width:22ch; }
+  header p { color:#CFE0F5; font-size:15px; margin-top:12px; }
+  .verdict, .kpi, .card { border:1.5px solid #9DB6D6; border-radius:2px; background:rgba(255,255,255,.92); }
+  .kpi .value { font-family:'Chivo Mono', monospace; font-weight:600; font-size:28px; color:#13447E; }
+  .kpi .label { color:#13447E; font-weight:600; }
+  .card h2 { font-weight:700; font-size:18px; color:#13447E; }
+  .verdict .big { border-radius:2px; font-family:'Chivo Mono', monospace; white-space:nowrap; }
+  td.num, .tag { font-family:'Chivo Mono', monospace; }
+  @media (max-width:760px) { header { padding:26px 18px 22px; } .kpi .value { font-size:23px; } }
 </style>
 </head>
 <body>
