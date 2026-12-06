@@ -50,6 +50,23 @@
   footer { max-width:1280px; margin:0 auto; padding:0 24px 40px; font-size:13px; color:var(--muted); line-height:1.6; }
   footer a { color:var(--teal); }
   @media (max-width:1000px) { .kpis { grid-template-columns:repeat(3,1fr); } .grid2, .incidents { grid-template-columns:1fr; } }
+
+  /* Phones and small tablets */
+  @media (max-width: 760px) {
+    html, body { overflow-x: hidden; }
+    body * { min-width: 0; }
+    [class*=pill], [id*=pill], [class*=badge], [class*=tag], [class*=verdict] { flex: none; min-width: auto; }
+    canvas, img, svg, iframe { max-width: 100%; }
+    table { display: block; max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; white-space: nowrap; }
+    pre, code { white-space: pre-wrap; word-break: break-word; }
+    h1 { font-size: 1.35rem; line-height: 1.25; }
+    h2 { font-size: 1.05rem; }
+    button, select, input, textarea { min-height: 40px; font-size: 16px; }
+    a { overflow-wrap: anywhere; }
+    .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+    .big, #pill { flex: none; min-width: auto; }
+    .status, #verdict, .verdict { flex-wrap: wrap; }
+  }
 </style>
 </head>
 <body>
