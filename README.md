@@ -28,8 +28,8 @@ On every change, and weekly, GitHub Actions builds the whole platform from code 
 
 The gate measures **time to detect**, **time to recover** and **customer availability** for every fault, and publishes them to the [dashboard](https://khoro2001.github.io/self-healing-store-platform/). The raw results are in [`evidence/latest.json`](evidence/latest.json), with the run history in [`evidence/history.jsonl`](evidence/history.jsonl).
 
-### Results from the latest full gate run
-18 of 18 checks passed in 6 minutes 39 seconds, with 4,739 customer requests flowing through the store the whole time. Overall availability was **96.8%** while the platform was being broken on purpose.
+### Results from a full gate run (5 December 2026)
+18 of 18 checks passed in 6 minutes 39 seconds, with 4,739 customer requests flowing through the store the whole time. Overall availability was **96.8%** while the platform was being broken on purpose. Every run since is on the [dashboard](https://khoro2001.github.io/self-healing-store-platform/).
 
 | Fault | Detected after | Recovered after | Customer availability |
 |---|---|---|---|
